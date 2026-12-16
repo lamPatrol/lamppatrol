@@ -25,10 +25,10 @@ Con 5 desarrolladores trabajando en paralelo sobre un mismo repositorio Next.js,
 1. Toda rama de trabajo parte de `develop` y se integra por Pull Request hacia `develop` usando `.github/pull_request_template.md` (`#33 [ID-26]`) y las convenciones de `CONTRIBUTING.md` (`#34 [ID-27]`).
 2. La rama `main` solo acepta Pull Requests cuyo origen sea `develop` del mismo repositorio (`validate-branch.yml` en `#27 [ID-06]`).
 3. Todo Pull Request ejecutará validaciones automáticas de ESLint, TypeScript y build de Next.js junto con revisión obligatoria de `@ronyrdl` (`CODEOWNERS`, `#28 [ID-08]`).
-4. El workflow `.github/workflows/pr-automation.yml` automatiza la trazabilidad completa del ciclo de vida:
-   - Al crear una rama o abrir un PR en borrador (`Draft`) asociado a un issue (`#N`, `PB-XX`, `FE-XX`, `ID-XX`), asegura que el issue quede abierto (`open`) y pasa su estado en Project #3 a `In Progress`.
-   - Al abrir o marcar un PR listo para revisión, asigna el PR al autor, solicita revisión automática a `@ronyrdl`, vincula automáticamente `Closes #<issue>` en la descripción si falta y mueve el estado en Project #3 a `In Review`.
-   - Al fusionarse el PR con checks en verde, cierra los issues vinculados y los mueve a `Done` en Project #3 (requiere secreto `PROJECT_TOKEN` con permiso `project` y/o workflows integrados activos en GitHub Project #3).
+4. El workflow `.github/workflows/pr-automation.yml` automatiza la trazabilidad completa del ciclo de vida (limitando las escrituras de `pull_request_target` a eventos y participantes autorizados del repositorio):
+   - Al crear una rama o abrir un PR en borrador (`Draft`) asociado a un issue abierto (`Refs #N`, `PB-XX`, `FE-XX`, `ID-XX`), pasa su estado en Project #3 a `In Progress` sin reabrir ni reasignar incidencias ya cerradas (la reapertura siempre es intencional).
+   - Al abrir o marcar un PR listo para revisión, asigna el PR al autor, solicita revisión automática a `@ronyrdl`, conserva `Refs #N` como referencia informativa sin inyectar `Closes #N` automáticamente y mueve el estado de las incidencias abiertas vinculadas en Project #3 a `In Review`.
+   - Al fusionarse el PR tras validar que todas las comprobaciones requeridas finalizaron satisfactoriamente (conservando el estado y registrando el motivo si hay checks pendientes, fallidos, faltantes o error de consulta), cierra únicamente los issues con instrucción explícita de cierre (`Closes/Fixes/Resolves #<issue>`) y los mueve a `Done` en Project #3 (requiere secreto `PROJECT_TOKEN` con permiso `project` y/o workflows integrados activos en GitHub Project #3).
 
 ---
 

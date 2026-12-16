@@ -1,0 +1,30 @@
+name: Pruebas de Automatización de PRs
+
+on:
+  pull_request:
+    branches:
+      - develop
+      - main
+    paths:
+      - '.github/workflows/pr-automation.yml'
+      - '.github/workflows/test-pr-automation.yml'
+      - '.github/tests/pr-automation.test.mjs'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  test-pr-automation:
+    name: Ejecutar pruebas unitarias de pr-automation.yml
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Ejecutar suite de pruebas
+        run: node --test .github/tests/pr-automation.test.mjs
