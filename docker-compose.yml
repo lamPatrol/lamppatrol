@@ -1,14 +1,16 @@
+# PostgreSQL 16 exclusivo para desarrollo local (vinculado solo a 127.0.0.1).
 services:
   postgres:
     image: postgres:16-alpine
     container_name: lamppatrol-postgres
     restart: unless-stopped
     environment:
+      # Credenciales de ejemplo reservadas únicamente para uso local; no reutilizar fuera de desarrollo.
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: ${POSTGRES_DB:-lamppatrol}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - lamppatrol_pgdata:/var/lib/postgresql/data
     healthcheck:

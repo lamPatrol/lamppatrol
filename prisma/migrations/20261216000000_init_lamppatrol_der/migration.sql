@@ -134,7 +134,7 @@ CREATE TABLE "luminarias" (
     "power_watts" INTEGER,
     "pole_height" DOUBLE PRECISION,
     "is_active" BOOLEAN NOT NULL DEFAULT true,
-    "is_coordinate_verified" BOOLEAN NOT NULL DEFAULT true,
+    "is_coordinate_verified" BOOLEAN NOT NULL DEFAULT false,
     "metadata" JSONB,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,
@@ -353,7 +353,7 @@ CREATE INDEX "inspections_sector_id_inspected_at_idx" ON "inspections"("sector_i
 CREATE INDEX "inspections_finding_id_idx" ON "inspections"("finding_id");
 
 -- CreateIndex
-CREATE INDEX "findings_inspection_id_idx" ON "findings"("inspection_id");
+CREATE UNIQUE INDEX "findings_inspection_id_key" ON "findings"("inspection_id");
 
 -- CreateIndex
 CREATE INDEX "findings_luminaria_id_idx" ON "findings"("luminaria_id");

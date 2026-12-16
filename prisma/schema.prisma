@@ -180,7 +180,7 @@ model Luminaria {
   powerWatts           Int?     @map("power_watts")
   poleHeight           Float?   @map("pole_height")
   isActive             Boolean  @default(true) @map("is_active")
-  isCoordinateVerified Boolean  @default(true) @map("is_coordinate_verified")
+  isCoordinateVerified Boolean  @default(false) @map("is_coordinate_verified")
   metadata             Json?
   createdAt            DateTime @default(now()) @map("created_at")
   updatedAt            DateTime @updatedAt @map("updated_at")
@@ -285,7 +285,7 @@ model Inspection {
   sector             Sector          @relation(fields: [sectorId], references: [id], onDelete: Restrict)
   inspectionType     InspectionType? @relation(fields: [inspectionTypeId], references: [id], onDelete: SetNull)
   linkedFinding      Finding?        @relation("InspectionLinkedFinding", fields: [findingId], references: [id], onDelete: SetNull)
-  originatedFindings Finding[]       @relation("FindingOriginInspection")
+  originatedFinding  Finding?        @relation("FindingOriginInspection")
   photos             Photo[]
 
   @@index([routeAssignmentId, luminariaId])
@@ -298,7 +298,7 @@ model Inspection {
 
 model Finding {
   id                  String    @id @default(uuid()) @db.Uuid
-  inspectionId        String    @map("inspection_id") @db.Uuid
+  inspectionId        String    @unique @map("inspection_id") @db.Uuid
   luminariaId         String    @map("luminaria_id") @db.Uuid
   routeAssignmentId   String?   @map("route_assignment_id") @db.Uuid
   categoryId          String    @map("category_id") @db.Uuid
@@ -321,7 +321,6 @@ model Finding {
   linkedInspections Inspection[]      @relation("InspectionLinkedFinding")
   followups         FindingFollowup[]
 
-  @@index([inspectionId])
   @@index([luminariaId])
   @@index([routeAssignmentId])
   @@index([categoryId])
