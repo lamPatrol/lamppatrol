@@ -1,0 +1,665 @@
+name: Automatización de PR, Issues y Tablero LampPatrol
+
+on:
+  create:
+  pull_request_target:
+    types:
+      - opened
+      - reopened
+      - edited
+      - ready_for_review
+      - converted_to_draft
+      - review_requested
+      - closed
+
+# Mínimo privilegio por defecto; los permisos de escritura se otorgan solo al job autorizado.
+permissions: {}
+
+jobs:
+  automate-pr-and-issue:
+    name: Vincular Issue, Asignar Revisión y Sincronizar Tablero
+    runs-on: ubuntu-latest
+    if: |
+      (
+        github.event_name == 'create' &&
+        github.event.ref_type == 'branch'
+      ) || (
+        github.event_name == 'pull_request_target' &&
+        contains(fromJSON('["opened", "reopened", "edited", "ready_for_review", "converted_to_draft", "review_requested", "closed"]'), github.event.action) &&
+        github.event.pull_request.head.repo != null &&
+        !github.event.pull_request.head.repo.fork &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.pull_request.author_association)
+      )
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+      checks: read
+      statuses: read
+
+    steps:
+      - name: Ejecutar automatización de flujo PR / Issue / Project
+        uses: actions/github-script@v7
+        env:
+          PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          PROJECT_ID: PVT_kwDOFf6Ou84Bv0bC
+          STATUS_FIELD_ID: PVTSSF_lADOFf6Ou84Bv0bCzhtzJss
+          STATUS_IN_PROGRESS: a3be4012
+          STATUS_IN_REVIEW: 54b18b3d
+          STATUS_DONE: e3c86063
+          REVIEWER_LOGIN: ronyrdl
+          REQUIRED_CHECKS: ''
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const eventName = context.eventName;
+
+            const ALLOWED_PR_ACTIONS = new Set([
+              'opened',
+              'reopened',
+              'edited',
+              'ready_for_review',
+              'converted_to_draft',
+              'review_requested',
+              'closed',
+            ]);
+            const ALLOWED_AUTHOR_ASSOCIATIONS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
+            const PASSING_CONCLUSIONS = new Set(['success', 'neutral', 'skipped']);
+
+            function assertAuthorizedExecution() {
+              if (eventName === 'create') {
+                if (context.payload?.ref_type !== 'branch') {
+                  return { authorized: false, reason: 'Evento create ignorado: solo se procesan ramas.' };
+                }
+                if (!context.actor) {
+                  return { authorized: false, reason: 'Evento create sin actor identificado.' };
+                }
+                return { authorized: true };
+              }
+
+              if (eventName !== 'pull_request_target') {
+                return { authorized: false, reason: `Evento no autorizado para escritura: ${eventName}.` };
+              }
+
+              const action = context.payload?.action;
+              if (!ALLOWED_PR_ACTIONS.has(action)) {
+                return { authorized: false, reason: `Acción de pull_request_target no permitida: ${action}.` };
+              }
+
+              const pr = context.payload?.pull_request;
+              if (!pr) {
+                return { authorized: false, reason: 'Payload sin datos de pull_request.' };
+              }
+
+              const expectedRepo = `${owner}/${repo}`.toLowerCase();
+              const headRepo = pr.head?.repo;
+              if (!headRepo || headRepo.fork || (headRepo.full_name || '').toLowerCase() !== expectedRepo) {
+                return {
+                  authorized: false,
+                  reason: `PR #${pr.number} proviene de un fork o repositorio externo (${headRepo?.full_name || 'desconocido'}); operaciones de escritura bloqueadas.`,
+                };
+              }
+
+              if (!ALLOWED_AUTHOR_ASSOCIATIONS.has(pr.author_association)) {
+                return {
+                  authorized: false,
+                  reason: `Participante no autorizado en PR #${pr.number} (author_association=${pr.author_association || 'NONE'}).`,
+                };
+              }
+
+              if (!context.actor || context.payload?.sender?.type === 'Bot') {
+                return {
+                  authorized: false,
+                  reason: `Actor no autorizado para operar sobre incidencias o tablero (${context.actor || 'desconocido'}).`,
+                };
+              }
+
+              return { authorized: true };
+            }
+
+            // En actions/github-script@v7, `github` ya es una instancia de Octokit.
+            const projectToken = (process.env.PROJECT_TOKEN || '').trim();
+            let cachedProjectClient;
+            let warnedMissingProjectToken = false;
+
+            function createProjectClient(token) {
+              if (!token) return null;
+              // Si existe getOctokit global (v8+), úsalo; en v7 instanciamos desde github.constructor.
+              if (typeof getOctokit === 'function') {
+                return getOctokit(token);
+              }
+              if (github && typeof github.constructor === 'function' && github.constructor !== Object) {
+                return new github.constructor({ auth: token });
+              }
+              return null;
+            }
+
+            function getProjectClient() {
+              if (!projectToken) {
+                if (!warnedMissingProjectToken) {
+                  core.warning(
+                    'PROJECT_TOKEN no está configurado en Settings > Secrets and variables > Actions. ' +
+                    'Las transiciones de estado en GitHub Project #3 dependen de los workflows integrados del Project hasta configurar PROJECT_TOKEN.'
+                  );
+                  warnedMissingProjectToken = true;
+                }
+                return null;
+              }
+
+              if (cachedProjectClient === undefined) {
+                cachedProjectClient = createProjectClient(projectToken);
+                if (!cachedProjectClient) {
+                  core.warning('No se pudo inicializar un cliente Octokit compatible para GitHub Project #3.');
+                }
+              }
+              return cachedProjectClient;
+            }
+
+            async function setProjectStatus(contentNodeId, statusOptionId, label) {
+              if (!contentNodeId || !statusOptionId) {
+                return { updated: false, reason: 'missing_parameters' };
+              }
+              const client = getProjectClient();
+              if (!client) {
+                return { updated: false, reason: projectToken ? 'incompatible_client' : 'missing_project_token' };
+              }
+
+              try {
+                const addRes = await client.graphql(
+                  `mutation($projectId: ID!, $contentId: ID!) {
+                    addProjectV2ItemById(input: { projectId: $projectId, contentId: $contentId }) {
+                      item { id }
+                    }
+                  }`,
+                  {
+                    projectId: process.env.PROJECT_ID,
+                    contentId: contentNodeId,
+                  }
+                );
+                const itemId = addRes?.addProjectV2ItemById?.item?.id;
+                if (!itemId) {
+                  return { updated: false, reason: 'missing_project_item_id' };
+                }
+
+                await client.graphql(
+                  `mutation($projectId: ID!, $itemId: ID!, $fieldId: ID!, $optionId: String!) {
+                    updateProjectV2ItemFieldValue(
+                      input: {
+                        projectId: $projectId
+                        itemId: $itemId
+                        fieldId: $fieldId
+                        value: { singleSelectOptionId: $optionId }
+                      }
+                    ) {
+                      projectV2Item { id }
+                    }
+                  }`,
+                  {
+                    projectId: process.env.PROJECT_ID,
+                    itemId,
+                    fieldId: process.env.STATUS_FIELD_ID,
+                    optionId: statusOptionId,
+                  }
+                );
+                core.info(`Project #3 actualizado a "${label}" para ${contentNodeId}`);
+                return { updated: true, itemId };
+              } catch (err) {
+                core.warning(`No se pudo actualizar Project #3 a "${label}": ${err.message}`);
+                return { updated: false, reason: err.message };
+              }
+            }
+
+            function stripCodeBlocks(text) {
+              if (!text) return '';
+              return text
+                .replace(/```[\s\S]*?```/g, ' ')
+                .replace(/`[^`\n]*`/g, ' ');
+            }
+
+            function extractRepoIssueNumbers(text, regex) {
+              const numbers = new Set();
+              if (!text) return numbers;
+              const expectedRepo = `${owner}/${repo}`.toLowerCase();
+              for (const match of text.matchAll(regex)) {
+                const mentionedRepo = match[1];
+                if (mentionedRepo && mentionedRepo.toLowerCase() !== expectedRepo) continue;
+                numbers.add(Number(match[2]));
+              }
+              return numbers;
+            }
+
+            async function fetchIssuesByNumbers(numbers) {
+              const issues = [];
+              for (const num of numbers) {
+                try {
+                  const { data: iss } = await github.rest.issues.get({
+                    owner,
+                    repo,
+                    issue_number: num,
+                  });
+                  if (!iss.pull_request) {
+                    issues.push(iss);
+                  }
+                } catch {
+                  // Ignorar números que no correspondan a una incidencia real
+                }
+              }
+              return issues;
+            }
+
+            async function resolveIssueLinks({ title, body, branchName }) {
+              const cleanTitle = stripCodeBlocks(title || '');
+              const cleanBody = stripCodeBlocks(body || '');
+              const combinedText = `${cleanTitle}\n${cleanBody}`;
+
+              // 1. Solo instrucciones explícitas de cierre habilitan cierre y transición a Done.
+              const closingRegex = /(?:^|[\s(\[,;])(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s*(?:([a-z0-9_.-]+\/[a-z0-9_.-]+))?#(\d+)\b/gi;
+              const closingNumbers = extractRepoIssueNumbers(combinedText, closingRegex);
+
+              // 2. Refs #N / Ref #N / Relates #N se conservan como referencia informativa.
+              const refRegex = /(?:^|[\s(\[,;])(?:refs?|references?|relates?(?:\s+to)?|related(?:\s+to)?|relacionad[oa](?:\s+con)?)\s*:?\s*(?:([a-z0-9_.-]+\/[a-z0-9_.-]+))?#(\d+)\b/gi;
+              const referenceNumbers = extractRepoIssueNumbers(combinedText, refRegex);
+
+              // 3. Menciones en nombre de rama (ej. feat/20-..., feature/20-...) -> solo referencia informativa.
+              if (branchName) {
+                const branchNumRegex = /(?:^(?:feat|feature|fix|hotfix|bugfix|chore|docs|refactor|test|ci)\/|(?<![a-z0-9])(?:issue|hu)[-_])(\d{1,4})(?=[-_\/]|$)/gi;
+                for (const m of branchName.matchAll(branchNumRegex)) {
+                  referenceNumbers.add(Number(m[1]));
+                }
+              }
+
+              // 4. Códigos [PB-XX], [FE-XX], [ID-XX] en título o rama -> solo referencia informativa.
+              const codes = new Set();
+              for (const source of [cleanTitle, branchName || '']) {
+                for (const m of source.matchAll(/\b(PB|FE|ID)[-_]?(\d{1,2})\b/gi)) {
+                  const prefix = m[1].toUpperCase();
+                  const num = m[2].padStart(2, '0');
+                  codes.add(`[${prefix}-${num}]`);
+                }
+              }
+
+              if (codes.size > 0) {
+                const allIssues = await github.paginate(github.rest.issues.listForRepo, {
+                  owner,
+                  repo,
+                  state: 'all',
+                  per_page: 100,
+                });
+                for (const iss of allIssues) {
+                  if (iss.pull_request) continue;
+                  for (const code of codes) {
+                    if (iss.title.toUpperCase().includes(code)) {
+                      referenceNumbers.add(iss.number);
+                    }
+                  }
+                }
+              }
+
+              for (const num of closingNumbers) {
+                referenceNumbers.delete(num);
+              }
+
+              const closingIssues = await fetchIssuesByNumbers(closingNumbers);
+              const referencedIssues = await fetchIssuesByNumbers(referenceNumbers);
+              return { closingIssues, referencedIssues };
+            }
+
+            async function assignOpenIssueIfUnassigned(iss, assigneeLogin, contextLabel) {
+              if (iss.state === 'closed') {
+                core.info(`Issue #${iss.number} ya está cerrado; no se reabre, reasigna ni cambia su estado (${contextLabel}).`);
+                return;
+              }
+              const existingAssignees = (iss.assignees || []).map((a) => a.login);
+              if (existingAssignees.length === 0 && assigneeLogin) {
+                await github.rest.issues.addAssignees({
+                  owner,
+                  repo,
+                  issue_number: iss.number,
+                  assignees: [assigneeLogin],
+                });
+              }
+            }
+
+            async function validateRequiredChecksForMerge(pr) {
+              const reasons = [];
+              const requiredChecks = [];
+
+              const envRequired = (process.env.REQUIRED_CHECKS || '')
+                .split(',')
+                .map((s) => s.trim())
+                .filter(Boolean);
+              for (const name of envRequired) {
+                if (!requiredChecks.includes(name)) requiredChecks.push(name);
+              }
+
+              const targetBranch = pr.base?.ref;
+              if (targetBranch) {
+                try {
+                  const { data: branchRules } = await github.request(
+                    'GET /repos/{owner}/{repo}/rules/branches/{branch}',
+                    { owner, repo, branch: targetBranch }
+                  );
+                  for (const rule of branchRules || []) {
+                    if (rule.type !== 'required_status_checks') continue;
+                    for (const item of rule.parameters?.required_status_checks || []) {
+                      if (item?.context && !requiredChecks.includes(item.context)) {
+                        requiredChecks.push(item.context);
+                      }
+                    }
+                  }
+                } catch (err) {
+                  if (err?.status !== 404) {
+                    reasons.push(`Fallo al consultar reglas de validación de "${targetBranch}": ${err.message}`);
+                  }
+                }
+              }
+
+              let checkRuns = [];
+              let statuses = [];
+
+              try {
+                checkRuns = await github.paginate(github.rest.checks.listForRef, {
+                  owner,
+                  repo,
+                  ref: pr.head.sha,
+                  filter: 'latest',
+                  per_page: 100,
+                });
+              } catch (err) {
+                reasons.push(`Fallo al consultar check runs en ${pr.head.sha}: ${err.message}`);
+              }
+
+              try {
+                const { data: combinedStatus } = await github.rest.repos.getCombinedStatusForRef({
+                  owner,
+                  repo,
+                  ref: pr.head.sha,
+                });
+                statuses = combinedStatus?.statuses || [];
+              } catch (err) {
+                reasons.push(`Fallo al consultar commit statuses en ${pr.head.sha}: ${err.message}`);
+              }
+
+              if (reasons.length > 0) {
+                return { ok: false, reasons };
+              }
+
+              const pendingRuns = checkRuns.filter((c) => c.status !== 'completed');
+              if (pendingRuns.length > 0) {
+                reasons.push(
+                  `Validaciones pendientes en check runs: ${pendingRuns.map((c) => `${c.name} (${c.status})`).join(', ')}`
+                );
+              }
+
+              const pendingStatuses = statuses.filter((s) => s.state === 'pending');
+              if (pendingStatuses.length > 0) {
+                reasons.push(
+                  `Validaciones pendientes en commit statuses: ${pendingStatuses.map((s) => s.context).join(', ')}`
+                );
+              }
+
+              const missingConclusionRuns = checkRuns.filter(
+                (c) => c.status === 'completed' && !c.conclusion
+              );
+              if (missingConclusionRuns.length > 0) {
+                reasons.push(
+                  `Falta resultado (conclusion) en check runs completados: ${missingConclusionRuns.map((c) => c.name).join(', ')}`
+                );
+              }
+
+              const failedRuns = checkRuns.filter(
+                (c) => c.status === 'completed' && c.conclusion && !PASSING_CONCLUSIONS.has(c.conclusion)
+              );
+              if (failedRuns.length > 0) {
+                reasons.push(
+                  `Validaciones fallidas en check runs: ${failedRuns.map((c) => `${c.name} (${c.conclusion})`).join(', ')}`
+                );
+              }
+
+              const failedStatuses = statuses.filter((s) => s.state !== 'success' && s.state !== 'pending');
+              if (failedStatuses.length > 0) {
+                reasons.push(
+                  `Validaciones fallidas en commit statuses: ${failedStatuses.map((s) => `${s.context} (${s.state})`).join(', ')}`
+                );
+              }
+
+              if (requiredChecks.length > 0) {
+                const missingOrUnsatisfied = [];
+                for (const reqName of requiredChecks) {
+                  const matchingRuns = checkRuns.filter((c) => c.name === reqName);
+                  const matchingStatuses = statuses.filter((s) => s.context === reqName);
+
+                  const runSatisfied =
+                    matchingRuns.length > 0 &&
+                    matchingRuns.every(
+                      (c) => c.status === 'completed' && PASSING_CONCLUSIONS.has(c.conclusion || '')
+                    );
+                  const statusSatisfied =
+                    matchingStatuses.length > 0 &&
+                    matchingStatuses.every((s) => s.state === 'success');
+
+                  if (!runSatisfied && !statusSatisfied) {
+                    const detail =
+                      matchingRuns.length === 0 && matchingStatuses.length === 0
+                        ? 'resultado faltante'
+                        : 'resultado no satisfactorio';
+                    missingOrUnsatisfied.push(`${reqName} (${detail})`);
+                  }
+                }
+                if (missingOrUnsatisfied.length > 0) {
+                  reasons.push(
+                    `Validaciones requeridas sin resultado satisfactorio: ${missingOrUnsatisfied.join(', ')}`
+                  );
+                }
+              } else if (checkRuns.length === 0 && statuses.length === 0) {
+                reasons.push(
+                  `Falta un resultado esperado: no se encontraron check runs ni commit statuses para ${pr.head.sha}`
+                );
+              }
+
+              return { ok: reasons.length === 0, reasons };
+            }
+
+            async function recordDoneBlockedReason(pr, closingIssues, referencedIssues, reasons) {
+              const reasonList = reasons.map((r) => `- ${r}`).join('\n');
+              const closingNote =
+                closingIssues.length > 0
+                  ? `\nIncidencias con cierre explícito que conservan su estado actual: ${closingIssues.map((i) => `#${i.number}`).join(', ')}.`
+                  : '';
+              const refNote =
+                referencedIssues.length > 0
+                  ? `\nReferencias informativas conservadas sin cambios: ${referencedIssues.map((i) => `#${i.number}`).join(', ')}.`
+                  : '';
+
+              const prComment =
+                `No se completó la transición a **Done** para el PR #${pr.number} tras el merge porque las validaciones requeridas no terminaron satisfactoriamente. Se conserva el estado actual.\n\n` +
+                `**Motivo(s):**\n${reasonList}${closingNote}${refNote}`;
+
+              core.warning(`Transición a Done bloqueada para PR #${pr.number}: ${reasons.join(' | ')}`);
+
+              try {
+                await github.rest.issues.createComment({
+                  owner,
+                  repo,
+                  issue_number: pr.number,
+                  body: prComment,
+                });
+              } catch (err) {
+                core.warning(`No se pudo comentar el motivo en PR #${pr.number}: ${err.message}`);
+              }
+
+              for (const iss of closingIssues) {
+                if (iss.state !== 'open') continue;
+                try {
+                  await github.rest.issues.createComment({
+                    owner,
+                    repo,
+                    issue_number: iss.number,
+                    body:
+                      `El PR #${pr.number} se fusionó, pero #${iss.number} conserva su estado actual y no pasa a **Done**.\n\n` +
+                      `**Motivo(s):**\n${reasonList}`,
+                  });
+                } catch (err) {
+                  core.warning(`No se pudo comentar el motivo en Issue #${iss.number}: ${err.message}`);
+                }
+              }
+            }
+
+            async function handleBranchCreated() {
+              const branch = context.payload.ref;
+              const { referencedIssues } = await resolveIssueLinks({ branchName: branch });
+              if (referencedIssues.length === 0) {
+                core.info(`Rama "${branch}" creada sin referencia de issue detectada.`);
+                return;
+              }
+
+              for (const iss of referencedIssues) {
+                if (iss.state === 'closed') {
+                  core.info(`Issue #${iss.number} ya está cerrado; no se reabre, reasigna ni cambia su estado al crear la rama "${branch}".`);
+                  continue;
+                }
+                await assignOpenIssueIfUnassigned(iss, context.actor, `rama "${branch}"`);
+                await setProjectStatus(iss.node_id, process.env.STATUS_IN_PROGRESS, 'In Progress');
+              }
+            }
+
+            async function handlePullRequest() {
+              const pr = context.payload.pull_request;
+              const action = context.payload.action;
+              const author = pr.user.login;
+              const branchName = pr.head?.ref || '';
+              const reviewer = process.env.REVIEWER_LOGIN;
+
+              const { closingIssues, referencedIssues } = await resolveIssueLinks({
+                title: pr.title || '',
+                body: pr.body || '',
+                branchName,
+              });
+              const allLinkedIssues = [...closingIssues, ...referencedIssues];
+
+              if (closingIssues.length > 0) {
+                core.info(`Incidencias con instrucción explícita de cierre en PR #${pr.number}: ${closingIssues.map((i) => `#${i.number}`).join(', ')}`);
+              }
+              if (referencedIssues.length > 0) {
+                core.info(`Referencias informativas en PR #${pr.number} (no se cerrarán automáticamente): ${referencedIssues.map((i) => `#${i.number}`).join(', ')}`);
+              }
+
+              // 1. Asignar PR al autor y solicitar revisión a CODEOWNER si corresponde
+              if (pr.state === 'open' && ['opened', 'reopened', 'ready_for_review'].includes(action)) {
+                const currentPrAssignees = (pr.assignees || []).map((a) => a.login);
+                if (!currentPrAssignees.includes(author)) {
+                  try {
+                    await github.rest.issues.addAssignees({
+                      owner,
+                      repo,
+                      issue_number: pr.number,
+                      assignees: [author],
+                    });
+                    core.info(`PR #${pr.number} asignado automáticamente a @${author}.`);
+                  } catch (err) {
+                    core.warning(`No se pudo asignar el PR a @${author}: ${err.message}`);
+                  }
+                }
+
+                if (!pr.draft && reviewer && author.toLowerCase() !== reviewer.toLowerCase()) {
+                  const requested = (pr.requested_reviewers || []).map((r) => r.login.toLowerCase());
+                  if (!requested.includes(reviewer.toLowerCase())) {
+                    try {
+                      await github.rest.pulls.requestReviewers({
+                        owner,
+                        repo,
+                        pull_number: pr.number,
+                        reviewers: [reviewer],
+                      });
+                      core.info(`Revisión del PR #${pr.number} asignada automáticamente a @${reviewer}.`);
+                    } catch (err) {
+                      core.warning(`No se pudo solicitar revisión a @${reviewer}: ${err.message}`);
+                    }
+                  }
+                }
+              }
+
+              // 2. Asignar issues abiertos vinculados sin responsable (nunca reabrir ni reasignar cerrados)
+              if (['opened', 'reopened', 'converted_to_draft', 'ready_for_review'].includes(action)) {
+                for (const iss of allLinkedIssues) {
+                  await assignOpenIssueIfUnassigned(iss, author, `PR #${pr.number}`);
+                }
+              }
+
+              // 3. Sincronizar estado en GitHub Project #3
+              if (
+                action === 'converted_to_draft' ||
+                (pr.draft && ['opened', 'reopened', 'edited'].includes(action))
+              ) {
+                await setProjectStatus(pr.node_id, process.env.STATUS_IN_PROGRESS, 'In Progress');
+                for (const iss of allLinkedIssues) {
+                  if (iss.state !== 'open') continue;
+                  await setProjectStatus(iss.node_id, process.env.STATUS_IN_PROGRESS, 'In Progress');
+                }
+                return;
+              }
+
+              if (
+                !pr.draft &&
+                ['opened', 'reopened', 'edited', 'ready_for_review', 'review_requested'].includes(action)
+              ) {
+                await setProjectStatus(pr.node_id, process.env.STATUS_IN_REVIEW, 'In Review');
+                for (const iss of allLinkedIssues) {
+                  if (iss.state !== 'open') continue;
+                  await setProjectStatus(iss.node_id, process.env.STATUS_IN_REVIEW, 'In Review');
+                }
+                return;
+              }
+
+              if (action !== 'closed') return;
+
+              if (!pr.merged) {
+                for (const iss of allLinkedIssues) {
+                  if (iss.state === 'open') {
+                    await setProjectStatus(iss.node_id, process.env.STATUS_IN_PROGRESS, 'In Progress');
+                  }
+                }
+                return;
+              }
+
+              const validation = await validateRequiredChecksForMerge(pr);
+              if (!validation.ok) {
+                await recordDoneBlockedReason(pr, closingIssues, referencedIssues, validation.reasons);
+                return;
+              }
+
+              for (const iss of closingIssues) {
+                if (iss.state !== 'closed') {
+                  await github.rest.issues.update({
+                    owner,
+                    repo,
+                    issue_number: iss.number,
+                    state: 'closed',
+                    state_reason: 'completed',
+                  });
+                }
+                await setProjectStatus(iss.node_id, process.env.STATUS_DONE, 'Done');
+              }
+
+              for (const iss of referencedIssues) {
+                core.info(
+                  `Issue #${iss.number} referenciado de forma informativa (sin cierre explícito): se conserva su estado actual.`
+                );
+              }
+
+              await setProjectStatus(pr.node_id, process.env.STATUS_DONE, 'Done');
+            }
+
+            const authCheck = assertAuthorizedExecution();
+            if (!authCheck.authorized) {
+              core.warning(authCheck.reason);
+              return;
+            }
+
+            if (eventName === 'create') {
+              await handleBranchCreated();
+              return;
+            }
+
+            await handlePullRequest();
