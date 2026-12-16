@@ -1,0 +1,9 @@
+# Bitácora de Cambios Diaria — 16-12-2026
+> **Proyecto:** LampPatrol — Plataforma Web de Gestión de Alumbrado Público  
+> **Fecha:** Miércoles, 16 de Diciembre de 2026
+
+---
+
+### Registro de Actividades
+
+- `[Miércoles]-[16/12/2026]-[07:35] - [@aZian10] : [feat(setup): #5 [PB-03] inicialización de Next.js 16 (App Router, TypeScript, Tailwind CSS, ESLint), ADR-003 (Prisma ORM), esquema DER completo y migración inicial SQL en prisma/migrations/, .env.example, docker-compose.yml y endpoint /api/health con pruebas mockeadas]`
