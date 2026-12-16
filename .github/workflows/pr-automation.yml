@@ -36,6 +36,7 @@ jobs:
       issues: write
       pull-requests: write
       checks: read
+      statuses: read
 
     steps:
       - name: Ejecutar automatización de flujo PR / Issue / Project
@@ -260,9 +261,9 @@ jobs:
               const refRegex = /(?:^|[\s(\[,;])(?:refs?|references?|relates?(?:\s+to)?|related(?:\s+to)?|relacionad[oa](?:\s+con)?)\s*:?\s*(?:([a-z0-9_.-]+\/[a-z0-9_.-]+))?#(\d+)\b/gi;
               const referenceNumbers = extractRepoIssueNumbers(combinedText, refRegex);
 
-              // 3. Menciones en nombre de rama (ej. feat/18-login) -> solo referencia informativa.
+              // 3. Menciones en nombre de rama (ej. feat/20-..., feature/20-...) -> solo referencia informativa.
               if (branchName) {
-                const branchNumRegex = /(?:^(?:feat|fix|chore|docs|refactor|test)\/|(?<![a-z0-9])(?:issue|hu)[-_])(\d{1,4})(?=[-_\/]|$)/gi;
+                const branchNumRegex = /(?:^(?:feat|feature|fix|hotfix|bugfix|chore|docs|refactor|test|ci)\/|(?<![a-z0-9])(?:issue|hu)[-_])(\d{1,4})(?=[-_\/]|$)/gi;
                 for (const m of branchName.matchAll(branchNumRegex)) {
                   referenceNumbers.add(Number(m[1]));
                 }

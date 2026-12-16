@@ -216,8 +216,10 @@ function makePullRequest(overrides = {}) {
   };
 }
 
-test('YAML aplica mínimo privilegio, guards de pull_request_target y evita github.getOctokit', () => {
+test('YAML aplica mínimo privilegio, guards de pull_request_target, statuses: read y evita github.getOctokit', () => {
   assert.match(workflowYaml, /^permissions:\s*\{\s*\}/m);
+  assert.match(workflowYaml, /^\s*checks:\s*read\s*$/m);
+  assert.match(workflowYaml, /^\s*statuses:\s*read\s*$/m);
   assert.match(workflowYaml, /!github\.event\.pull_request\.head\.repo\.fork/);
   assert.match(workflowYaml, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
   assert.doesNotMatch(workflowYaml, /github\.getOctokit\s*\(/);
@@ -418,6 +420,111 @@ test('Estado Done bloqueado si hay checks pendientes, fallidos, faltantes o fall
   assert.equal(queryErrorCase.calls.issuesUpdate.length, 0);
   assert.equal(queryErrorCase.calls.projectGraphql.length, 0);
   assert.match(queryErrorCase.calls.issuesCreateComment[0].body, /Fallo al consultar check runs/);
+
+  // 5. Commit status fallido (consulta getCombinedStatusForRef / statuses: read)
+  const failedStatusCase = createHarness({
+    projectToken: 'test-project-token-placeholder',
+    issuesByNumber: { 18: issue18 },
+    checkRuns: [{ name: 'ci-lint', status: 'completed', conclusion: 'success' }],
+    commitStatuses: [{ context: 'ci/external-gate', state: 'failure' }],
+    payload: mergedPrPayload,
+  });
+  await failedStatusCase.run();
+  assert.equal(failedStatusCase.calls.issuesUpdate.length, 0);
+  assert.equal(failedStatusCase.calls.projectGraphql.length, 0);
+  assert.match(failedStatusCase.calls.issuesCreateComment[0].body, /Validaciones fallidas en commit statuses/);
+});
+
+test('Ramas feat/ y feature/: ambas vinculan la misma incidencia abierta sin cerrarla', async () => {
+  const makeOpenIssue20 = () => ({
+    number: 20,
+    node_id: 'ISS_NODE_20',
+    state: 'open',
+    title: '[FE-03] Formulario de inspección',
+    assignees: [],
+  });
+
+  for (const branch of ['feat/20-formulario-inspeccion', 'feature/20-formulario-inspeccion']) {
+    const onCreate = createHarness({
+      eventName: 'create',
+      actor: 'dev-author',
+      projectToken: 'test-project-token-placeholder',
+      issuesByNumber: { 20: makeOpenIssue20() },
+      payload: {
+        ref_type: 'branch',
+        ref: branch,
+      },
+    });
+    await onCreate.run();
+
+    assert.equal(onCreate.calls.issuesUpdate.length, 0, `${branch} no debe cerrar #20`);
+    assert.deepEqual(
+      onCreate.calls.issuesAddAssignees,
+      [{ owner: 'test-org', repo: 'test-repo', issue_number: 20, assignees: ['dev-author'] }],
+      `${branch} debe asignar #20`
+    );
+    const statusUpdates = onCreate.calls.projectGraphql.filter(
+      (c) => c.variables?.optionId === 'opt_in_progress'
+    );
+    assert.equal(statusUpdates.length, 1, `${branch} debe actualizar Project #3 a In Progress`);
+    assert.equal(statusUpdates[0].variables.itemId, 'PVTI_ISS_NODE_20');
+  }
+
+  // En PR con rama feature/20-... y sin Closes #20: vincula en In Review y al fusionar NO cierra #20
+  const onPrOpened = createHarness({
+    projectToken: 'test-project-token-placeholder',
+    issuesByNumber: { 20: makeOpenIssue20() },
+    payload: {
+      action: 'opened',
+      sender: { type: 'User' },
+      pull_request: makePullRequest({
+        body: 'Avance de formulario de inspección',
+        head: {
+          ref: 'feature/20-formulario-inspeccion',
+          sha: 'abc123',
+          repo: { fork: false, full_name: 'test-org/test-repo' },
+        },
+      }),
+    },
+  });
+  await onPrOpened.run();
+  assert.equal(onPrOpened.calls.issuesUpdate.length, 0);
+  assert.ok(
+    onPrOpened.calls.issuesAddAssignees.some((c) => c.issue_number === 20),
+    'feature/20-... debe asignar #20 al abrir PR'
+  );
+  assert.ok(
+    onPrOpened.calls.projectGraphql.some(
+      (c) => c.variables?.itemId === 'PVTI_ISS_NODE_20' && c.variables?.optionId === 'opt_in_review'
+    ),
+    'feature/20-... debe mover #20 a In Review'
+  );
+
+  const onPrMerged = createHarness({
+    projectToken: 'test-project-token-placeholder',
+    issuesByNumber: { 20: makeOpenIssue20() },
+    checkRuns: [{ name: 'Ejecutar pruebas unitarias de pr-automation.yml', status: 'completed', conclusion: 'success' }],
+    payload: {
+      action: 'closed',
+      sender: { type: 'User' },
+      pull_request: makePullRequest({
+        state: 'closed',
+        merged: true,
+        body: 'Avance de formulario de inspección',
+        head: {
+          ref: 'feature/20-formulario-inspeccion',
+          sha: 'abc123',
+          repo: { fork: false, full_name: 'test-org/test-repo' },
+        },
+      }),
+    },
+  });
+  await onPrMerged.run();
+  assert.equal(onPrMerged.calls.issuesUpdate.length, 0, 'Merge con feature/20-... sin Closes #20 no cierra #20');
+  assert.ok(
+    onPrMerged.calls.projectGraphql.every((c) => c.variables?.contentId !== 'ISS_NODE_20'),
+    'Merge con feature/20-... sin Closes #20 no mueve #20 a Done'
+  );
 });
 
 test('Transición válida a Done: checks requeridos satisfactorios + Closes #18 y conserva Refs #3', async () => {

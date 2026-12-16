@@ -5,10 +5,11 @@ on:
     branches:
       - develop
       - main
-    paths:
-      - '.github/workflows/pr-automation.yml'
-      - '.github/workflows/test-pr-automation.yml'
-      - '.github/tests/pr-automation.test.mjs'
+    types:
+      - opened
+      - reopened
+      - synchronize
+      - ready_for_review
   workflow_dispatch:
 
 permissions: {}
