@@ -1,0 +1,372 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoleCode {
+  ADMIN
+  RUTERO
+}
+
+enum RouteAssignmentStatus {
+  pendiente
+  en_proceso
+  completado
+}
+
+enum FindingStatusCode {
+  pendiente
+  en_seguimiento
+  atendido
+  cerrado
+}
+
+model Role {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        RoleCode @unique
+  name        String
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  users User[]
+
+  @@map("roles")
+}
+
+model User {
+  id             String   @id @default(uuid()) @db.Uuid
+  roleId         String   @map("role_id") @db.Uuid
+  fullName       String   @map("full_name")
+  email          String   @unique
+  documentNumber String?  @unique @map("document_number")
+  phone          String?
+  passwordHash   String   @map("password_hash")
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  role                     Role              @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  createdRoutes            Route[]           @relation("RouteCreator")
+  assignedRouteAssignments RouteAssignment[] @relation("RouteAssignmentAssignee")
+  createdRouteAssignments  RouteAssignment[] @relation("RouteAssignmentCreator")
+  inspections              Inspection[]
+  reportedFindings         Finding[]         @relation("FindingReporter")
+  assignedFindings         Finding[]         @relation("FindingAssignee")
+  findingFollowups         FindingFollowup[]
+  uploadedPhotos           Photo[]
+
+  @@index([roleId])
+  @@index([isActive])
+  @@map("users")
+}
+
+model Zone {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique
+  name      String
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  sectors    Sector[]
+  barrios    Barrio[]
+  luminarias Luminaria[]
+  routes     Route[]
+
+  @@map("zones")
+}
+
+model Sector {
+  id        String   @id @default(uuid()) @db.Uuid
+  zoneId    String?  @map("zone_id") @db.Uuid
+  code      String   @unique
+  name      String
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  zone        Zone?        @relation(fields: [zoneId], references: [id], onDelete: SetNull)
+  barrios     Barrio[]
+  luminarias  Luminaria[]
+  routes      Route[]
+  inspections Inspection[]
+
+  @@index([zoneId])
+  @@map("sectors")
+}
+
+model Barrio {
+  id        String   @id @default(uuid()) @db.Uuid
+  sectorId  String   @map("sector_id") @db.Uuid
+  zoneId    String?  @map("zone_id") @db.Uuid
+  code      String   @unique
+  name      String
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  sector     Sector      @relation(fields: [sectorId], references: [id], onDelete: Restrict)
+  zone       Zone?       @relation(fields: [zoneId], references: [id], onDelete: SetNull)
+  luminarias Luminaria[]
+
+  @@index([sectorId])
+  @@index([zoneId])
+  @@map("barrios")
+}
+
+model InspectionType {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique
+  name        String
+  description String?
+  sortOrder   Int      @default(0) @map("sort_order")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  inspections Inspection[]
+
+  @@map("inspection_types")
+}
+
+model FindingCategory {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique
+  name        String
+  description String?
+  sortOrder   Int      @default(0) @map("sort_order")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  findings Finding[]
+
+  @@map("finding_categories")
+}
+
+model FindingStatus {
+  id         String            @id @default(uuid()) @db.Uuid
+  code       FindingStatusCode @unique
+  name       String
+  sortOrder  Int               @default(0) @map("sort_order")
+  isTerminal Boolean           @default(false) @map("is_terminal")
+  isActive   Boolean           @default(true) @map("is_active")
+  createdAt  DateTime          @default(now()) @map("created_at")
+  updatedAt  DateTime          @updatedAt @map("updated_at")
+
+  findings      Finding[]
+  followupsFrom FindingFollowup[] @relation("FollowupFromStatus")
+  followupsTo   FindingFollowup[] @relation("FollowupToStatus")
+
+  @@map("finding_statuses")
+}
+
+model Luminaria {
+  id                   String   @id @default(uuid()) @db.Uuid
+  code                 String   @unique
+  sectorId             String   @map("sector_id") @db.Uuid
+  zoneId               String?  @map("zone_id") @db.Uuid
+  barrioId             String?  @map("barrio_id") @db.Uuid
+  address              String?
+  roadSide             String?  @map("road_side")
+  latitude             Float
+  longitude            Float
+  technology           String?
+  powerWatts           Int?     @map("power_watts")
+  poleHeight           Float?   @map("pole_height")
+  isActive             Boolean  @default(true) @map("is_active")
+  isCoordinateVerified Boolean  @default(false) @map("is_coordinate_verified")
+  metadata             Json?
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  sector          Sector           @relation(fields: [sectorId], references: [id], onDelete: Restrict)
+  zone            Zone?            @relation(fields: [zoneId], references: [id], onDelete: SetNull)
+  barrio          Barrio?          @relation(fields: [barrioId], references: [id], onDelete: SetNull)
+  routeLuminarias RouteLuminaria[]
+  inspections     Inspection[]
+  findings        Finding[]
+
+  @@index([sectorId])
+  @@index([zoneId])
+  @@index([barrioId])
+  @@index([isActive])
+  @@map("luminarias")
+}
+
+model Route {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String?  @unique
+  name        String
+  description String?
+  sectorId    String   @map("sector_id") @db.Uuid
+  zoneId      String?  @map("zone_id") @db.Uuid
+  createdById String?  @map("created_by_id") @db.Uuid
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  sector          Sector            @relation(fields: [sectorId], references: [id], onDelete: Restrict)
+  zone            Zone?             @relation(fields: [zoneId], references: [id], onDelete: SetNull)
+  createdBy       User?             @relation("RouteCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  routeLuminarias RouteLuminaria[]
+  assignments     RouteAssignment[]
+
+  @@index([sectorId])
+  @@index([zoneId])
+  @@index([isActive])
+  @@map("routes")
+}
+
+model RouteLuminaria {
+  id          String   @id @default(uuid()) @db.Uuid
+  routeId     String   @map("route_id") @db.Uuid
+  luminariaId String   @map("luminaria_id") @db.Uuid
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  route     Route     @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  luminaria Luminaria @relation(fields: [luminariaId], references: [id], onDelete: Restrict)
+
+  @@unique([routeId, luminariaId])
+  @@index([luminariaId])
+  @@map("route_luminarias")
+}
+
+model RouteAssignment {
+  id            String                @id @default(uuid()) @db.Uuid
+  routeId       String                @map("route_id") @db.Uuid
+  assigneeId    String                @map("assignee_id") @db.Uuid
+  assignedById  String?               @map("assigned_by_id") @db.Uuid
+  scheduledDate DateTime              @map("scheduled_date") @db.Date
+  status        RouteAssignmentStatus @default(pendiente)
+  startedAt     DateTime?             @map("started_at")
+  completedAt   DateTime?             @map("completed_at")
+  notes         String?
+  createdAt     DateTime              @default(now()) @map("created_at")
+  updatedAt     DateTime              @updatedAt @map("updated_at")
+
+  route       Route        @relation(fields: [routeId], references: [id], onDelete: Restrict)
+  assignee    User         @relation("RouteAssignmentAssignee", fields: [assigneeId], references: [id], onDelete: Restrict)
+  assignedBy  User?        @relation("RouteAssignmentCreator", fields: [assignedById], references: [id], onDelete: SetNull)
+  inspections Inspection[]
+  findings    Finding[]
+
+  @@index([routeId])
+  @@index([assigneeId, status])
+  @@index([scheduledDate])
+  @@map("route_assignments")
+}
+
+model Inspection {
+  id                String   @id @default(uuid()) @db.Uuid
+  routeAssignmentId String   @map("route_assignment_id") @db.Uuid
+  luminariaId       String   @map("luminaria_id") @db.Uuid
+  inspectorId       String   @map("inspector_id") @db.Uuid
+  sectorId          String   @map("sector_id") @db.Uuid
+  inspectionTypeId  String?  @map("inspection_type_id") @db.Uuid
+  findingId         String?  @map("finding_id") @db.Uuid
+  noFinding         Boolean  @default(true) @map("sin_hallazgo")
+  observations      String?
+  latitude          Float?
+  longitude         Float?
+  inspectedAt       DateTime @default(now()) @map("inspected_at")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  routeAssignment    RouteAssignment @relation(fields: [routeAssignmentId], references: [id], onDelete: Restrict)
+  luminaria          Luminaria       @relation(fields: [luminariaId], references: [id], onDelete: Restrict)
+  inspector          User            @relation(fields: [inspectorId], references: [id], onDelete: Restrict)
+  sector             Sector          @relation(fields: [sectorId], references: [id], onDelete: Restrict)
+  inspectionType     InspectionType? @relation(fields: [inspectionTypeId], references: [id], onDelete: SetNull)
+  linkedFinding      Finding?        @relation("InspectionLinkedFinding", fields: [findingId], references: [id], onDelete: SetNull)
+  originatedFinding  Finding?        @relation("FindingOriginInspection")
+  photos             Photo[]
+
+  @@index([routeAssignmentId, luminariaId])
+  @@index([luminariaId, inspectedAt])
+  @@index([inspectorId])
+  @@index([sectorId, inspectedAt])
+  @@index([findingId])
+  @@map("inspections")
+}
+
+model Finding {
+  id                  String    @id @default(uuid()) @db.Uuid
+  inspectionId        String    @unique @map("inspection_id") @db.Uuid
+  luminariaId         String    @map("luminaria_id") @db.Uuid
+  routeAssignmentId   String?   @map("route_assignment_id") @db.Uuid
+  categoryId          String    @map("category_id") @db.Uuid
+  statusId            String    @map("status_id") @db.Uuid
+  reportedById        String    @map("reported_by_id") @db.Uuid
+  assignedToId        String?   @map("assigned_to_id") @db.Uuid
+  locationDescription String    @map("location_description")
+  description         String
+  closedAt            DateTime? @map("closed_at")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  originInspection  Inspection        @relation("FindingOriginInspection", fields: [inspectionId], references: [id], onDelete: Restrict)
+  luminaria         Luminaria         @relation(fields: [luminariaId], references: [id], onDelete: Restrict)
+  routeAssignment   RouteAssignment?  @relation(fields: [routeAssignmentId], references: [id], onDelete: SetNull)
+  category          FindingCategory   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  status            FindingStatus     @relation(fields: [statusId], references: [id], onDelete: Restrict)
+  reportedBy        User              @relation("FindingReporter", fields: [reportedById], references: [id], onDelete: Restrict)
+  assignedTo        User?             @relation("FindingAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  linkedInspections Inspection[]      @relation("InspectionLinkedFinding")
+  followups         FindingFollowup[]
+
+  @@index([luminariaId])
+  @@index([routeAssignmentId])
+  @@index([categoryId])
+  @@index([statusId])
+  @@index([assignedToId])
+  @@index([createdAt])
+  @@map("findings")
+}
+
+model FindingFollowup {
+  id           String   @id @default(uuid()) @db.Uuid
+  findingId    String   @map("finding_id") @db.Uuid
+  authorId     String   @map("author_id") @db.Uuid
+  fromStatusId String?  @map("from_status_id") @db.Uuid
+  toStatusId   String   @map("to_status_id") @db.Uuid
+  notes        String
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  finding    Finding        @relation(fields: [findingId], references: [id], onDelete: Cascade)
+  author     User           @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  fromStatus FindingStatus? @relation("FollowupFromStatus", fields: [fromStatusId], references: [id], onDelete: SetNull)
+  toStatus   FindingStatus  @relation("FollowupToStatus", fields: [toStatusId], references: [id], onDelete: Restrict)
+  photos     Photo[]
+
+  @@index([findingId, createdAt])
+  @@index([authorId])
+  @@map("finding_followups")
+}
+
+model Photo {
+  id                String   @id @default(uuid()) @db.Uuid
+  inspectionId      String?  @map("inspection_id") @db.Uuid
+  findingFollowupId String?  @map("finding_followup_id") @db.Uuid
+  uploadedById      String   @map("uploaded_by_id") @db.Uuid
+  url               String
+  mimeType          String?  @map("mime_type")
+  sizeBytes         Int?     @map("size_bytes")
+  caption           String?
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  inspection      Inspection?      @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  findingFollowup FindingFollowup? @relation(fields: [findingFollowupId], references: [id], onDelete: Cascade)
+  uploadedBy      User             @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+
+  @@index([inspectionId])
+  @@index([findingFollowupId])
+  @@index([uploadedById])
+  @@map("photos")
+}
