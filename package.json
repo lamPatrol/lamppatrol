@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/health.test.mts tests/schema.test.mts",
+    "test": "node --test tests/health.test.mts tests/schema.test.mts tests/ruteros.test.mts",
     "test:db": "node --test tests/schema-db.test.mts",
     "postinstall": "prisma generate",
     "db:generate": "prisma generate",

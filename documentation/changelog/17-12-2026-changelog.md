@@ -1,0 +1,1 @@
+- Jueves-17/12/2026-17:06 - @Light-moonx4 : PB-06 (#8) en progreso. API administrativa de rutas y recorridos, filtros, conteo y 21 pruebas unitarias. Pendientes PB-04 e integración con PostgreSQL.
