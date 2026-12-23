@@ -1,19 +1,17 @@
 import Link from "next/link";
 import {
   ArrowRightIcon,
-  LightbulbIcon,
   LogInIcon,
   UserPlusIcon,
 } from "@/components/auth/auth-icons";
+import { ElectricBulbMark } from "@/components/brand/ElectricBulbMark";
 
 export default function Home() {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center bg-canvas px-6 py-16 text-ink">
       <div className="w-full max-w-2xl rounded-[14px] border border-soft/60 bg-surface p-8 shadow-[0_8px_24px_rgba(53,69,81,0.12)]">
         <div className="flex items-center gap-3">
-          <span className="grid size-11 shrink-0 place-items-center rounded-md bg-ink text-white">
-            <LightbulbIcon className="size-5" />
-          </span>
+          <ElectricBulbMark className="size-11 shrink-0 rounded-md bg-ink text-white" />
           <div>
             <span className="inline-flex items-center gap-2 rounded-full bg-accent-soft px-3 py-0.5 text-xs font-semibold text-accent-strong">
               <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />

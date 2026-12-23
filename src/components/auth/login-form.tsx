@@ -25,6 +25,7 @@ import {
   CloseIcon,
   LogInIcon,
 } from "./auth-icons";
+import GlassSurface from "./GlassSurface";
 
 export function LoginForm() {
   const router = useRouter();
@@ -135,7 +136,7 @@ export function LoginForm() {
               checked={rememberEmail}
               disabled={isSubmitting}
               onChange={(event) => setRememberEmail(event.target.checked)}
-              className="size-4 rounded border-soft accent-primary"
+              className="size-4 rounded border-soft accent-[#087f8c]"
             />
             <span>Recordarme</span>
           </label>
@@ -144,24 +145,36 @@ export function LoginForm() {
             type="button"
             disabled={isSubmitting}
             onClick={() => setIsForgotOpen(true)}
-            className="text-sm font-semibold text-primary transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
+            className="text-sm font-semibold text-[#087f8c] transition-colors hover:text-[#082d49] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#087f8c] disabled:opacity-60"
           >
             ¿Olvidaste tu contraseña?
           </button>
         </div>
 
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className={`inline-flex h-12 w-full items-center justify-center gap-2 whitespace-nowrap rounded-md border px-5 text-sm font-semibold text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:ring-2 active:ring-soft disabled:cursor-not-allowed disabled:opacity-75 ${
-            isSubmitting
-              ? "border-ink bg-ink"
-              : "border-primary bg-primary hover:border-ink hover:bg-ink"
-          }`}
+        <GlassSurface
+          width="100%"
+          height={48}
+          borderRadius={8}
+          tint="#082d49"
+          tintOpacity={0.78}
+          refraction={1.35}
+          depth={26}
+          dispersion={0.12}
+          frost={6}
+          saturation={1.3}
+          brightness={1.08}
+          shine={1.65}
+          className="auth-submit-glass"
         >
-          <LogInIcon className="size-4" />
-          <span>{isSubmitting ? "Ingresando…" : "Ingresar"}</span>
-        </button>
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="auth-glass-button inline-flex h-12 w-full items-center justify-center gap-2 whitespace-nowrap rounded-md px-5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed"
+          >
+            <LogInIcon className="size-4" />
+            <span>{isSubmitting ? "Ingresando…" : "Ingresar"}</span>
+          </button>
+        </GlassSurface>
       </form>
 
       {result ? (
@@ -187,7 +200,7 @@ export function LoginForm() {
             type="button"
             disabled={isSubmitting}
             onClick={handleUseDemoCredentials}
-            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-transparent px-2 text-sm font-semibold text-primary transition-colors hover:bg-canvas hover:text-ink active:bg-soft/60 disabled:opacity-60"
+            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-transparent px-2 text-sm font-semibold text-[#087f8c] transition-colors hover:bg-[#087f8c]/10 hover:text-[#082d49] active:bg-[#087f8c]/20 disabled:opacity-60"
           >
             <ArrowRightIcon className="size-4" />
             <span>Usar datos de prueba</span>
@@ -195,7 +208,7 @@ export function LoginForm() {
 
           <Link
             href="/register"
-            className="inline-flex min-h-10 items-center text-sm font-semibold text-primary underline decoration-soft underline-offset-4 transition-colors hover:text-ink"
+            className="inline-flex min-h-10 items-center text-sm font-semibold text-[#087f8c] underline decoration-[#087f8c]/40 underline-offset-4 transition-colors hover:text-[#082d49]"
           >
             Crear cuenta
           </Link>
@@ -225,7 +238,7 @@ export function LoginForm() {
                 type="button"
                 aria-label="Cerrar diálogo"
                 onClick={() => setIsForgotOpen(false)}
-                className="grid size-8 place-items-center rounded-md text-primary transition-colors hover:bg-canvas hover:text-ink"
+                className="grid size-8 place-items-center rounded-md text-[#087f8c] transition-colors hover:bg-[#087f8c]/10 hover:text-[#082d49]"
               >
                 <CloseIcon className="size-4" />
               </button>
@@ -237,8 +250,8 @@ export function LoginForm() {
               los datos de prueba para validar el acceso.
             </p>
 
-            <div className="mt-4 flex items-center gap-2 rounded-md border border-soft/50 bg-surface-alt px-3 py-2 text-xs text-primary">
-              <CircleAlertIcon className="size-4 shrink-0 text-accent-strong" />
+            <div className="mt-4 flex items-center gap-2 rounded-md border border-[#087f8c]/25 bg-[#087f8c]/5 px-3 py-2 text-xs text-primary">
+              <CircleAlertIcon className="size-4 shrink-0 text-[#087f8c]" />
               <span>Soporte institucional: coordinación técnica LightPath</span>
             </div>
 
@@ -246,7 +259,7 @@ export function LoginForm() {
               <button
                 type="button"
                 onClick={() => setIsForgotOpen(false)}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-primary bg-primary px-4 text-sm font-semibold text-white transition-colors hover:border-ink hover:bg-ink"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[#087f8c] bg-[#082d49] px-4 text-sm font-semibold text-white transition-colors hover:border-[#087f8c] hover:bg-[#087f8c]"
               >
                 <CheckIcon className="size-4" />
                 <span>Entendido</span>

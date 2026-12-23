@@ -4,12 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import {
-  LightbulbIcon,
   LockKeyholeIcon,
   ShieldCheckIcon,
   UserPlusIcon,
 } from "./auth-icons";
 import { LoginShowcase } from "./login-showcase";
+import GlassSurface from "./GlassSurface";
+import { ElectricBulbMark } from "@/components/brand/ElectricBulbMark";
 
 interface AuthSplitShellProps {
   children: ReactNode;
@@ -31,9 +32,7 @@ export function AuthSplitShell({ children }: AuthSplitShellProps) {
       >
         <div className="flex items-center justify-between gap-4">
           <Link href="/" className="group flex items-center gap-3.5">
-            <span className="grid size-10 shrink-0 place-items-center rounded-md border border-soft/40 bg-white/8 text-white transition-colors group-hover:border-accent/70">
-              <LightbulbIcon className="size-[21px]" />
-            </span>
+            <ElectricBulbMark className="size-10 shrink-0 rounded-md border border-soft/40 bg-white/8 text-white transition-colors group-hover:border-accent/70" />
             <span>
               <span className="block font-display text-lg font-extrabold leading-tight text-white">
                 LightPath
@@ -74,7 +73,7 @@ export function AuthSplitShell({ children }: AuthSplitShellProps) {
         <div className="w-full max-w-md">
           <div className="rounded-[14px] border border-soft/50 bg-surface p-5 shadow-[0_8px_24px_rgba(53,69,81,0.12)] sm:p-8">
             <div className="mb-4 flex items-center justify-between gap-3">
-              <div className="grid size-11 place-items-center rounded-md border border-soft/50 bg-surface-alt text-primary">
+              <div className="grid size-11 place-items-center rounded-md border border-[#087f8c]/30 bg-[#087f8c]/10 text-[#087f8c]">
                 {isRegister ? (
                   <UserPlusIcon className="size-5" />
                 ) : (
@@ -84,13 +83,37 @@ export function AuthSplitShell({ children }: AuthSplitShellProps) {
 
               <nav
                 aria-label="Cambiar entre inicio de sesión y registro"
-                className="inline-flex rounded-md border border-soft/50 bg-surface-alt p-1 text-xs font-semibold"
+                className="auth-switcher relative isolate grid grid-cols-2 rounded-full border border-soft/50 bg-surface-alt p-1 text-xs font-semibold"
               >
+                <GlassSurface
+                  aria-hidden="true"
+                  width="calc(50% - 4px)"
+                  height="calc(100% - 8px)"
+                  borderRadius={999}
+                  tint="#087f8c"
+                  tintOpacity={0.76}
+                  refraction={1.4}
+                  depth={24}
+                  dispersion={0.12}
+                  frost={5}
+                  saturation={1.3}
+                  brightness={1.08}
+                  shine={1.7}
+                  interactive={false}
+                  followPointer={false}
+                  intro={false}
+                  className={`auth-switcher__glass ${
+                    isRegister ? "auth-switcher__glass--register" : ""
+                  }`}
+                >
+                  <span />
+                </GlassSurface>
                 <Link
                   href="/login"
-                  className={`rounded px-3 py-1.5 transition-colors ${
+                  aria-current={!isRegister ? "page" : undefined}
+                  className={`auth-switcher__link rounded px-3 py-2 text-center transition-colors ${
                     !isRegister
-                      ? "bg-primary text-white"
+                      ? "text-white"
                       : "text-primary hover:text-ink"
                   }`}
                 >
@@ -98,9 +121,10 @@ export function AuthSplitShell({ children }: AuthSplitShellProps) {
                 </Link>
                 <Link
                   href="/register"
-                  className={`rounded px-3 py-1.5 transition-colors ${
+                  aria-current={isRegister ? "page" : undefined}
+                  className={`auth-switcher__link rounded px-3 py-2 text-center transition-colors ${
                     isRegister
-                      ? "bg-primary text-white"
+                      ? "text-white"
                       : "text-primary hover:text-ink"
                   }`}
                 >

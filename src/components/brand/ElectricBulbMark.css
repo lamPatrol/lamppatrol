@@ -1,0 +1,19 @@
+.electric-bulb-mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: visible;
+}
+
+.electric-bulb-mark__fallback {
+  position: relative;
+  z-index: 0;
+  width: 52%;
+  height: 52%;
+}
+
+.electric-bulb-mark__effect {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}

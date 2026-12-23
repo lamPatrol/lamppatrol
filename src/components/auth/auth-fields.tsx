@@ -15,7 +15,7 @@ interface AuthTextFieldProps
 }
 
 const BASE_INPUT_CLASSES =
-  "min-h-11 h-11 w-full rounded-md border bg-surface px-3 text-sm text-ink placeholder:text-secondary/90 outline-none transition-colors focus:border-accent focus:ring-1 focus:ring-accent disabled:cursor-not-allowed disabled:bg-canvas";
+  "min-h-11 h-11 w-full rounded-md border bg-surface px-3 text-sm text-ink placeholder:text-secondary/90 outline-none transition-colors focus:border-[#087f8c] focus:ring-1 focus:ring-[#087f8c] disabled:cursor-not-allowed disabled:bg-canvas";
 
 export function AuthTextField({
   id,
@@ -106,7 +106,7 @@ export function AuthPasswordField({
           onClick={onToggleVisibility}
           aria-label={visible ? "Ocultar contraseña" : "Mostrar contraseña"}
           title={visible ? "Ocultar contraseña" : "Mostrar contraseña"}
-          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-md text-primary transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
+          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-md text-[#087f8c] transition-colors hover:bg-[#087f8c]/10 hover:text-[#082d49] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#087f8c]"
         >
           {visible ? (
             <EyeOffIcon className="size-[18px]" />
@@ -142,7 +142,7 @@ export function AuthStatusBanner({ variant, message }: AuthStatusBannerProps) {
       ? "border-danger/40 bg-danger/5 text-danger"
       : variant === "success"
         ? "border-success/40 bg-success/10 text-ink"
-        : "border-accent/40 bg-accent-soft/45 text-ink";
+        : "border-[#087f8c]/35 bg-[#087f8c]/10 text-ink";
 
   return (
     <div
@@ -154,7 +154,7 @@ export function AuthStatusBanner({ variant, message }: AuthStatusBannerProps) {
       ) : (
         <CheckCircleIcon
           className={`mt-0.5 size-4 shrink-0 ${
-            variant === "success" ? "text-success" : "text-accent-strong"
+            variant === "success" ? "text-success" : "text-[#087f8c]"
           }`}
         />
       )}

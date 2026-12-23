@@ -16,6 +16,7 @@ import {
   AuthTextField,
 } from "./auth-fields";
 import { CircleAlertIcon, UserPlusIcon } from "./auth-icons";
+import GlassSurface from "./GlassSurface";
 
 const ROLE_OPTIONS: ReadonlyArray<{
   code: UserRoleCode;
@@ -168,17 +169,17 @@ export function RegisterForm() {
                   type="button"
                   aria-pressed={selected}
                   onClick={() => setRoleCode(option.code)}
-                  className={`rounded-md border px-3 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                  className={`rounded-md border px-3 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#087f8c] ${
                     selected
-                      ? "border-primary bg-surface-alt ring-1 ring-primary"
-                      : "border-soft bg-surface hover:border-primary/60"
+                      ? "border-[#087f8c] bg-[#087f8c]/10 ring-1 ring-[#087f8c]"
+                      : "border-soft bg-surface hover:border-[#087f8c]/60 hover:bg-[#087f8c]/5"
                   }`}
                 >
                   <span className="flex items-center justify-between gap-2 text-xs font-semibold text-ink">
                     <span>{option.label}</span>
                     <span
                       className={`size-2 rounded-full ${
-                        selected ? "bg-accent" : "bg-soft"
+                        selected ? "bg-[#087f8c]" : "bg-soft"
                       }`}
                       aria-hidden="true"
                     />
@@ -240,7 +241,7 @@ export function RegisterForm() {
                 setAcceptPolicies(event.target.checked);
                 clearFieldError("acceptPolicies");
               }}
-              className="mt-0.5 size-4 shrink-0 rounded border-soft accent-primary"
+              className="mt-0.5 size-4 shrink-0 rounded border-soft accent-[#087f8c]"
             />
             <span>
               Acepto los lineamientos institucionales de operación y uso de
@@ -258,18 +259,30 @@ export function RegisterForm() {
           ) : null}
         </div>
 
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className={`inline-flex h-12 w-full items-center justify-center gap-2 whitespace-nowrap rounded-md border px-5 text-sm font-semibold text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:ring-2 active:ring-soft disabled:cursor-not-allowed disabled:opacity-75 ${
-            isSubmitting
-              ? "border-ink bg-ink"
-              : "border-primary bg-primary hover:border-ink hover:bg-ink"
-          }`}
+        <GlassSurface
+          width="100%"
+          height={48}
+          borderRadius={8}
+          tint="#082d49"
+          tintOpacity={0.78}
+          refraction={1.35}
+          depth={26}
+          dispersion={0.12}
+          frost={6}
+          saturation={1.3}
+          brightness={1.08}
+          shine={1.65}
+          className="auth-submit-glass"
         >
-          <UserPlusIcon className="size-4" />
-          <span>{isSubmitting ? "Registrando cuenta…" : "Crear cuenta"}</span>
-        </button>
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="auth-glass-button inline-flex h-12 w-full items-center justify-center gap-2 whitespace-nowrap rounded-md px-5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed"
+          >
+            <UserPlusIcon className="size-4" />
+            <span>{isSubmitting ? "Registrando cuenta…" : "Crear cuenta"}</span>
+          </button>
+        </GlassSurface>
       </form>
 
       {result ? (
@@ -289,7 +302,7 @@ export function RegisterForm() {
         <span className="text-primary">¿Ya tienes una cuenta?</span>
         <Link
           href="/login"
-          className="font-semibold text-primary underline decoration-soft underline-offset-4 transition-colors hover:text-ink"
+          className="font-semibold text-[#087f8c] underline decoration-[#087f8c]/40 underline-offset-4 transition-colors hover:text-[#082d49]"
         >
           Iniciar sesión
         </Link>
